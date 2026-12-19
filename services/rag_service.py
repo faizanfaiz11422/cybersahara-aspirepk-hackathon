@@ -43,7 +43,7 @@ def generate_guidance(query: str, module_name: str = "General") -> tuple[str, li
         )
 
     context_block = "\n\n".join(
-        f"[{i+1}] {c.get('content', '')}" for i, c in enumerate(chunks)
+        f"[{i+1}] {(c.get('chunk_text') or c.get('content') or '')}" for i, c in enumerate(chunks)
     ) or "No remote chunks retrieved; rely on general Pakistan cyber safety guidance."
 
     client = Groq(api_key=api_key)
