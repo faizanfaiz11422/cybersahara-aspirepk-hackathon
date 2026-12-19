@@ -2,4 +2,4 @@
   {"indicator": "bit.ly/fake-bisp-2026", "type": "url", "category": "phishing", "status": "verified", "notes": "Fake BISP registration form"},
   {"indicator": "0300-0000000", "type": "phone", "category": "impersonation", "status": "verified", "notes": "Sample demo scam number"},
   {"indicator": "easypaisa-verify-pk.xyz", "type": "domain", "category": "phishing", "status": "verified", "notes": "Lookalike mobile wallet domain"}
-]
+]

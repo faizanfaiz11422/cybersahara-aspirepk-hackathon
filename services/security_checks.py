@@ -74,4 +74,4 @@ def inspect_url_offline(raw_url: str) -> dict:
         risk += 25
 
     level = "Low" if risk < 30 else ("Medium" if risk < 60 else "High")
-    return {"host": host, "risk": min(risk, 100), "level": level, "flags": flags}
+    return {"host": host, "risk": min(risk, 100), "level": level, "flags": flags}

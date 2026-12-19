@@ -65,4 +65,4 @@ def generate_guidance(query: str, module_name: str = "General") -> tuple[str, li
             },
         ],
     )
-    return resp.choices[0].message.content, chunks
+    return resp.choices[0].message.content, chunks

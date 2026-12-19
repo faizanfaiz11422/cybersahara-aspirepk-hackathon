@@ -6,4 +6,4 @@
   {"pattern": "benazir income", "risk": "high", "reason": "Common BISP impersonation scam"},
   {"pattern": "inaam", "risk": "medium", "reason": "Roman Urdu prize/lottery lure"},
   {"pattern": "verify immediately", "risk": "medium", "reason": "Urgency pressure tactic"}
-]
+]

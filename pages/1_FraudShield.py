@@ -2,7 +2,7 @@ import streamlit as st
 from services.security_checks import score_scam_text
 from services.rag_service import generate_guidance
 
-st.set_page_config(page_title="FraudShield — CyberSahaara PK", page_icon="??")
+st.set_page_config(page_title="FraudShield â€” CyberSahaara PK", page_icon="??")
 st.title("?? FraudShield")
 st.caption("Detect financial, wallet, BISP, and OTP lures without storing message content.")
 
@@ -18,11 +18,11 @@ if st.button("Analyze Message", type="primary"):
         if res["hits"]:
             st.write("**Matched indicators:**")
             for h in res["hits"]:
-                st.write(f"- `{h['pattern']}` ({h['risk']}) — {h['reason']}")
+                st.write(f"- `{h['pattern']}` ({h['risk']}) â€” {h['reason']}")
         if ask_rag:
             with st.spinner("Generating guidance..."):
                 reply, _ = generate_guidance(
                     f"User flagged a {res['level']}-risk message ({res['score']}/100). What immediate steps should they take?",
                     module_name="FraudShield",
                 )
-            st.markdown(reply)
+            st.markdown(reply)

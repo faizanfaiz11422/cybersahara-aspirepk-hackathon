@@ -11,4 +11,4 @@ def get_supabase_client() -> Client | None:
 
 
 def is_supabase_configured() -> bool:
-    return get_supabase_client() is not None
+    return get_supabase_client() is not None
