@@ -1,9 +1,11 @@
+from services.chat_service import render_module_chat
 import streamlit as st
 from services.security_checks import score_scam_text
 from services.rag_service import generate_guidance
 
 st.set_page_config(page_title="FraudShield — CyberSahaara PK", page_icon="🚨")
 st.title("🚨 FraudShield")
+render_module_chat("FraudShield")
 st.caption("Detect financial, wallet, BISP, and OTP lures without storing message content.")
 
 msg = st.text_area("Paste suspicious SMS / WhatsApp / call script", height=140)

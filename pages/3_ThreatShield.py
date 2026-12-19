@@ -1,3 +1,4 @@
+from services.chat_service import render_module_chat
 import fitz
 import streamlit as st
 from services.rag_service import generate_guidance, embed_query
@@ -5,6 +6,7 @@ from services.supabase_client import get_supabase_client
 
 st.set_page_config(page_title="ThreatShield — CyberSahaara PK", page_icon="🔎")
 st.title("🔎 ThreatShield")
+render_module_chat("ThreatShield")
 st.caption("Ask Pakistan cyber-law & incident questions, or index advisory PDFs into your knowledge base.")
 
 tab_qa, tab_ingest = st.tabs(["Ask Guidance", "Ingest PDF Advisory"])

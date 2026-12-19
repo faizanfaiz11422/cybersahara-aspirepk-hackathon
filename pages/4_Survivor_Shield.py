@@ -1,9 +1,11 @@
+from services.chat_service import render_module_chat
 import streamlit as st
 from services.security_checks import load_json_fallback
 from services.supabase_client import get_supabase_client
 
 st.set_page_config(page_title="Survivor Shield — CyberSahaara PK", page_icon="🤝")
 st.title("🤝 Survivor Shield")
+render_module_chat("Survivor Shield")
 st.caption("Immediate support contacts and evidence-preservation checklist. No personal data is collected.")
 
 client = get_supabase_client()

@@ -1,9 +1,11 @@
+from services.chat_service import render_module_chat
 import streamlit as st
 from services.security_checks import inspect_url_offline, load_json_fallback
 from services.supabase_client import get_supabase_client
 
 st.set_page_config(page_title="WebShield — CyberSahaara PK", page_icon="🌐")
 st.title("🌐 WebShield")
+render_module_chat("WebShield")
 st.caption("Inspect suspicious links, domains, and phone indicators offline with threat-list checks.")
 
 url_input = st.text_input("Enter URL, domain, or phone indicator", placeholder="http://bit.ly/fake-bisp-2026")
