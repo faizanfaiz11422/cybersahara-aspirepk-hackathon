@@ -3,8 +3,8 @@ import streamlit as st
 from services.rag_service import generate_guidance, embed_query
 from services.supabase_client import get_supabase_client
 
-st.set_page_config(page_title="ThreatShield — CyberSahaara PK", page_icon="??")
-st.title("?? ThreatShield")
+st.set_page_config(page_title="ThreatShield — CyberSahaara PK", page_icon="🔎")
+st.title("🔎 ThreatShield")
 st.caption("Ask Pakistan cyber-law & incident questions, or index advisory PDFs into your knowledge base.")
 
 tab_qa, tab_ingest = st.tabs(["Ask Guidance", "Ingest PDF Advisory"])
@@ -50,4 +50,5 @@ with tab_ingest:
             ]
             if rows:
                 client.table("knowledge_chunks").insert(rows).execute()
-            st.success(f"Indexed {len(rows)} chunks into Supabase.")
+            st.success(f"Indexed {len(rows)} chunks into Supabase.")
+

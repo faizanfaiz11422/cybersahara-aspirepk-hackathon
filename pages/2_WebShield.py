@@ -2,8 +2,8 @@ import streamlit as st
 from services.security_checks import inspect_url_offline, load_json_fallback
 from services.supabase_client import get_supabase_client
 
-st.set_page_config(page_title="WebShield — CyberSahaara PK", page_icon="??")
-st.title("?? WebShield")
+st.set_page_config(page_title="WebShield — CyberSahaara PK", page_icon="🌐")
+st.title("🌐 WebShield")
 st.caption("Inspect suspicious links, domains, and phone indicators offline with threat-list checks.")
 
 url_input = st.text_input("Enter URL, domain, or phone indicator", placeholder="http://bit.ly/fake-bisp-2026")
@@ -42,4 +42,5 @@ if st.button("Inspect Indicator", type="primary"):
             st.error("Matched known indicator(s):")
             st.dataframe(matches, use_container_width=True)
         else:
-            st.info("No exact match in local/Supabase threat indicators.")
+            st.info("No exact match in local/Supabase threat indicators.")
+

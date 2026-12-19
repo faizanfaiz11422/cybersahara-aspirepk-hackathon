@@ -2,8 +2,8 @@ import streamlit as st
 from services.security_checks import load_json_fallback
 from services.supabase_client import get_supabase_client
 
-st.set_page_config(page_title="Survivor Shield — CyberSahaara PK", page_icon="??")
-st.title("?? Survivor Shield")
+st.set_page_config(page_title="Survivor Shield — CyberSahaara PK", page_icon="🤝")
+st.title("🤝 Survivor Shield")
 st.caption("Immediate support contacts and evidence-preservation checklist. No personal data is collected.")
 
 client = get_supabase_client()
@@ -39,4 +39,5 @@ if not items:
     items = load_json_fallback("evidence_checklist.json")
 
 done_count = sum(st.checkbox(step, key=f"ev_{i}") for i, step in enumerate(items))
-st.progress(done_count / len(items) if items else 0.0, text=f"{done_count}/{len(items)} steps completed")
+st.progress(done_count / len(items) if items else 0.0, text=f"{done_count}/{len(items)} steps completed")
+
