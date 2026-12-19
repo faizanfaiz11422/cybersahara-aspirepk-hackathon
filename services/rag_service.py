@@ -48,7 +48,7 @@ def generate_guidance(query: str, module_name: str = "General") -> tuple[str, li
 
     client = Groq(api_key=api_key)
     resp = client.chat.completions.create(
-        model="llama-3.3-70b-versatile",
+        model="openai/gpt-oss-120b",
         temperature=0.2,
         messages=[
             {
@@ -65,4 +65,5 @@ def generate_guidance(query: str, module_name: str = "General") -> tuple[str, li
             },
         ],
     )
-    return resp.choices[0].message.content, chunks
+    return resp.choices[0].message.content, chunks
+
