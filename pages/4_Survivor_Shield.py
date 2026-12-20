@@ -6,6 +6,12 @@ from services.supabase_client import get_supabase_client
 st.set_page_config(page_title="Survivor Shield — CyberSahaara PK", page_icon="🤝")
 st.title("🤝 Survivor Shield")
 render_module_chat("Survivor Shield")
+st.info(
+    "**Official Reporting (NCCIA Pakistan)**  \n"
+    "- Helpline: `1799` | Portal: [complaint.nccia.gov.pk](https://complaint.nccia.gov.pk) | Main site: [nccia.gov.pk](https://www.nccia.gov.pk)  \n"
+    "- Immediate physical danger: call **Police 15**"
+)
+
 st.caption("Immediate support contacts and evidence-preservation checklist. No personal data is collected.")
 
 client = get_supabase_client()
