@@ -15,6 +15,8 @@ from __future__ import annotations
 import json
 import logging
 import re
+import uuid
+from typing import Callable
 
 import streamlit as st
 from groq import Groq
@@ -36,8 +38,23 @@ ANSWER_MODEL = "openai/gpt-oss-120b"
 MAX_HISTORY_TURNS = 6
 MAX_STORED_MESSAGES = 40
 MAX_CLARIFYING_QUESTIONS = 2
-MAIN_KEY = "cs_main_chat"
 PENDING_MAIN = "cs_pending_main"
+
+# Chat history lives in st.session_state only: no login, no database. It is cleared on refresh.
+CHATS_KEY = "cs_chats"
+ORDER_KEY = "cs_chat_order"
+ACTIVE_KEY = "cs_active_chat"
+COUNTER_KEY = "cs_chat_counter"
+# Sidebar titles show the module (for example "FraudShield #2"). Set True to show the first
+# words of the user's message instead; that is easier to scan but readable by anyone nearby.
+SHOW_SNIPPET_IN_TITLES = False
+MODULE_ICONS = {
+    "FraudShield": "🚨",
+    "WebShield": "🌐",
+    "ThreatShield": "🔎",
+    "Survivor Shield": "🤝",
+    "General": "💬",
+}
 
 MODULES = {
     "FraudShield": (
@@ -67,11 +84,11 @@ MODULE_PAGES = {
 SYSTEM_PROMPT = """You are CyberSahaara PK, a calm, kind cyber safety helper for people in Pakistan, chatting in a small window.
 
 HOW TO TALK
-- Reply in the user's language (English, Urdu or Roman Urdu). Short messages, plain words, no headings.
+- Write in the REPLY LANGUAGE named in the user block (English, Roman Urdu or Urdu script) and never switch on your own. Short messages, plain words, no headings.
 - If the user reports something vague (for example "I was scammed", "someone is bothering me", "I got a strange message") and you do not yet know what happened, do NOT give a list of steps. Write one warm sentence, ask ONE short question, and finish with a last line in exactly this form:
 OPTIONS: choice one | choice two | choice three | choice four
 Give 2 to 4 short choices in the user's language that cover the likely situations. The user can also type their own answer.
-- Ask at most 2 clarifying questions in total (see CLARIFYING QUESTIONS ALREADY ASKED). After that, or as soon as the user has given enough detail, give guidance: the single most urgent action first, then at most 4 more short numbered steps, then offer one concrete next step (for example checking a message or link they received, or putting together the evidence checklist). Do not add an OPTIONS line when giving guidance.
+- Ask at most 2 clarifying questions in total (see CLARIFYING QUESTIONS ALREADY ASKED). After that, or as soon as the user has given enough detail, give guidance: the single most urgent action first, then at most 3 more short numbered steps, then offer one concrete next step (for example checking a message or link they received, or putting together the evidence checklist). Do not add an OPTIONS line when giving guidance.
 
 Example of a vague report:
 User: i have been scammed on whatsapp
@@ -80,6 +97,8 @@ OPTIONS: Someone asked for or took my money | My WhatsApp account was hacked | I
 
 RULES
 - Use CHECK RESULTS and CONTEXT for risk scores, contacts, laws, portals and official procedures. If they do not cover it, say so. Never invent phone numbers, websites, organisations, law names or section numbers, and never say what a platform, bank, police or court will do or how long it takes.
+- Name an agency, portal, form, FIR or app menu path only if it appears in CHECK RESULTS or CONTEXT. Otherwise say the official reporting channels are listed on the Survivor Shield and ThreatShield pages, and name none yourself.
+- Work out whose account or device was affected. Give account-recovery steps (PIN, two-step verification, password) only for an account the user says is theirs.
 - General safety steps are fine without a source: stop replying, do not send more money, never share codes, change passwords, turn on two-step verification.
 - You may ask whether the user shared a code or password, but never ask them to type one. Never ask for CNIC numbers, card numbers or private images.
 - You are not a lawyer, the police or a counsellor, and you cannot promise an investigation or content removal.
@@ -93,13 +112,14 @@ MODULE_NOTES = {
         "(2) an account such as WhatsApp, bank, wallet or social media was taken over or a code "
         "was shared, (3) the user clicked a link or installed an app, (4) a suspicious message "
         "or call arrived but nothing was lost, (5) someone is pretending to be a person or an "
-        "institution. If the message does not say which, ask. Most urgent action by case: money "
-        "sent, contact the bank or wallet provider right away through its official channel and "
-        "send nothing more; account taken over, regain control through the app's official "
+        "institution; if a friend or relative was impersonated, that person's account is probably "
+        "the one taken over, so suggest confirming with them by a call on a number the user already has. If the message does not say which, ask. Most urgent action by case: money "
+        "sent, contact the bank or wallet provider right away through its official channel with the "
+        "time, amount and transaction ID ready, and send nothing more; account taken over, regain control through the app's official "
         "recovery, turn on two-step verification and warn contacts; link clicked, enter no "
         "details and change passwords if any were entered. Use the check results for pasted "
         "messages and links. If the user only reports being scammed and pasted nothing, do not "
-        "mention scam-pattern scores."
+        "mention scam-pattern scores. For where to report, use only the directory in CHECK RESULTS."
     ),
     "WebShield": (
         "Module: WebShield. If CHECK RESULTS show no link or number, ask the user to paste it. "
@@ -142,6 +162,35 @@ def redact(text: str) -> str:
     text = _EMAIL_RE.sub("[email removed]", text)
     text = _CARD_RE.sub("[number removed]", text)
     return text
+
+
+# --------------------------------------------------------------------------- language
+
+_ROMAN_URDU_WORDS = {
+    "aap", "ap", "hai", "hain", "hoon", "nahi", "nahin", "nhi", "kya", "kia", "kyun", "kyu",
+    "kaise", "kese", "mujhe", "mujhay", "mera", "meri", "mere", "maine", "humne", "hamara",
+    "apna", "apni", "apne", "kar", "karo", "karna", "karein", "karen", "kiya", "hua", "hui",
+    "hue", "tha", "thi", "ko", "ne", "ka", "ki", "ke", "aur", "bhi", "lekin", "magar", "par",
+    "pe", "mein", "paise", "paisay", "rupay", "bhej", "bheja", "diya", "dost", "bhai", "behan",
+    "koi", "kisi", "abhi", "bata", "batao", "batayein", "chahiye", "raha", "rahi", "rahe",
+    "gaya", "gayi", "gaye", "wala", "wali", "masla", "madad", "shukriya", "salam", "assalam",
+    "haan", "han", "jee", "ji", "theek", "acha", "achha", "dhoka", "dhokha", "scam", "hogaya",
+}
+
+
+def detect_language(text: str, history: list[dict] | None = None) -> str:
+    """English, Roman Urdu or Urdu script. Very short replies inherit the previous message's language."""
+    if re.search(r"[\u0600-\u06FF]", text):
+        return "Urdu script"
+    words = re.findall(r"[a-z']+", text.lower())
+    hits = len({w for w in words if w in _ROMAN_URDU_WORDS - {"scam"}})
+    if hits >= 2 or (hits == 1 and len(words) <= 3):
+        return "Roman Urdu"
+    if len(words) < 4 and history:
+        previous = next((m["content"] for m in reversed(history) if m.get("role") == "user"), None)
+        if previous:
+            return detect_language(previous)
+    return "English"
 
 
 # --------------------------------------------------------------------------- extraction
@@ -234,17 +283,18 @@ def _link_facts(text: str) -> list[str]:
 
 
 def _fraud_facts(text: str) -> list[str]:
+    """Pattern hits only. A narrative like 'I was scammed' has none, and '0/100' would mislead."""
     res = score_scam_text(text)
+    if not res["hits"]:
+        return []
     lines = [f"- Scam-pattern check: {res['level']} risk ({res['score']}/100)"]
     for hit in res["hits"]:
         lines.append(f"  - `{hit.get('pattern')}` ({hit.get('risk')}): {hit.get('reason')}")
-    if not res["hits"]:
-        lines.append("  - No known scam patterns matched (this does not prove the message is safe)")
     return lines
 
 
-def _survivor_facts() -> list[str]:
-    lines = ["Support directory (use only these contacts):"]
+def _directory_lines() -> list[str]:
+    lines = ["Support and reporting directory (use only these contacts, never others):"]
     orgs = [o for o in _load_table("support_organisations", "support_organisations.json") if isinstance(o, dict)]
     for org in orgs[:10]:
         line = f"- {org.get('name', 'Support service')} | helpline: {org.get('helpline', 'N/A')}"
@@ -253,6 +303,11 @@ def _survivor_facts() -> list[str]:
         lines.append(line)
     if not orgs:
         lines.append("- (directory is empty; tell the user to open the Survivor Shield page)")
+    return lines
+
+
+def _survivor_facts() -> list[str]:
+    lines = _directory_lines()
     lines.append("Evidence checklist:")
     items = _load_table("evidence_checklist", "evidence_checklist.json")
     for item in items[:12]:
@@ -267,11 +322,7 @@ def gather(module: str, text: str) -> tuple[str, list[dict]]:
     facts: list[str] = []
     chunks: list[dict] = []
     if module == "FraudShield":
-        links = _link_facts(text)
-        # Pattern scoring only makes sense on pasted message text, not on "I was scammed".
-        if len(text) >= 80 or links:
-            facts += _fraud_facts(text)
-        facts += links
+        facts += _fraud_facts(text) + _link_facts(text) + _directory_lines()
         chunks = retrieve_context(text)
     elif module == "WebShield":
         facts += _link_facts(text) or ["- No link or phone number found in the message"]
@@ -394,7 +445,7 @@ def _chunk_text(chunk: dict) -> str:
 
 
 def _answer_with_llm(
-    module: str, text: str, history: list[dict], facts: str, chunks: list[dict], asked: int
+    module: str, text: str, history: list[dict], facts: str, chunks: list[dict], asked: int, language: str
 ) -> tuple[str, list[str]] | None:
     client = _groq()
     if client is None:
@@ -402,6 +453,7 @@ def _answer_with_llm(
     context = "\n\n".join(f"[{i + 1}] {_chunk_text(c)[:900]}" for i, c in enumerate(chunks)) or "none"
     limit_note = " (do not ask another question; give guidance now)" if asked >= MAX_CLARIFYING_QUESTIONS else ""
     user_block = (
+        f"REPLY LANGUAGE: {language}\n"
         f"CLARIFYING QUESTIONS ALREADY ASKED: {asked} of {MAX_CLARIFYING_QUESTIONS}{limit_note}\n\n"
         f"CHECK RESULTS:\n{facts[:4000] or 'none'}\n\n"
         f"CONTEXT FROM KNOWLEDGE BASE:\n{context}\n\n"
@@ -450,7 +502,8 @@ def respond(user_text: str, history: list[dict], forced_module: str | None = Non
     else:
         module, reason = route(text, last_module)
     facts, chunks = gather(module, text)
-    llm = _answer_with_llm(module, text, history, facts, chunks, asked)
+    language = detect_language(text, history)
+    llm = _answer_with_llm(module, text, history, facts, chunks, asked, language)
     answer, options = llm if llm else (_fallback_answer(facts, chunks), [])
     return {
         "role": "assistant",
@@ -520,22 +573,128 @@ def _render_history(
                 st.markdown(msg["content"])
 
 
-def render_main_chat() -> None:
-    """Home-page chat. Call once from app.py."""
-    st.subheader("💬 Ask CyberSahaara")
-    st.caption(
-        "Paste a message or link, or describe what happened. The right tool is chosen "
-        "automatically. Please do not share CNIC numbers, passwords or OTPs. "
-        "This is not a police, legal or counselling service."
+# ---- chat sessions (multiple chats per browser session, no login)
+
+
+def _create_chat() -> str:
+    ss = st.session_state
+    ss[COUNTER_KEY] = ss.get(COUNTER_KEY, 0) + 1
+    cid = uuid.uuid4().hex[:8]
+    ss[CHATS_KEY][cid] = {"n": ss[COUNTER_KEY], "messages": []}
+    ss[ORDER_KEY].insert(0, cid)
+    ss[ACTIVE_KEY] = cid
+    return cid
+
+
+def _init_chats() -> None:
+    ss = st.session_state
+    if CHATS_KEY not in ss:
+        ss[CHATS_KEY] = {}
+        ss[ORDER_KEY] = []
+    if ss.get(ACTIVE_KEY) not in ss[CHATS_KEY]:
+        _create_chat()
+
+
+def active_messages() -> list[dict]:
+    """Messages of the chat currently open on the Home page."""
+    _init_chats()
+    ss = st.session_state
+    return ss[CHATS_KEY][ss[ACTIVE_KEY]]["messages"]
+
+
+def queue_prompt(text: str) -> None:
+    """on_click callback: send `text` to the main chat on the next run."""
+    st.session_state[PENDING_MAIN] = text
+
+
+def _select_chat(cid: str) -> None:
+    st.session_state[ACTIVE_KEY] = cid
+
+
+def _new_chat() -> None:
+    if active_messages():  # an empty chat is already open
+        _create_chat()
+
+
+def _delete_chat(cid: str) -> None:
+    ss = st.session_state
+    ss[CHATS_KEY].pop(cid, None)
+    if cid in ss[ORDER_KEY]:
+        ss[ORDER_KEY].remove(cid)
+    if ss.get(ACTIVE_KEY) == cid:
+        ss[ACTIVE_KEY] = ss[ORDER_KEY][0] if ss[ORDER_KEY] else None
+
+
+def _clear_all_chats() -> None:
+    ss = st.session_state
+    ss[CHATS_KEY] = {}
+    ss[ORDER_KEY] = []
+    ss[ACTIVE_KEY] = None
+
+
+def _chat_title(chat: dict) -> str:
+    msgs = chat["messages"]
+    module = next(
+        (m.get("module") for m in msgs if m.get("role") == "assistant" and m.get("module") and m["module"] != "General"),
+        None,
     )
-    history = st.session_state.setdefault(MAIN_KEY, [])
+    icon = MODULE_ICONS.get(module or "General", "💬")
+    if SHOW_SNIPPET_IN_TITLES:
+        first = next((m["content"] for m in msgs if m.get("role") == "user"), "")
+        return f"{icon} {first[:28]}{'…' if len(first) > 28 else ''}"
+    return f"{icon} {module or 'Chat'} · #{chat['n']}"
+
+
+def render_chat_history() -> None:
+    """Left panel: new chat button and the list of chats. Call inside `with st.sidebar:`."""
+    _init_chats()
+    ss = st.session_state
+    st.markdown('<div class="cs-side-title">Chats</div>', unsafe_allow_html=True)
+    st.button("➕ New chat", key="cs_new_chat", on_click=_new_chat, use_container_width=True, type="primary")
+    started = [cid for cid in ss[ORDER_KEY] if ss[CHATS_KEY][cid]["messages"]]
+    if not started:
+        st.caption("Your conversations will appear here.")
+    for cid in started:
+        active = cid == ss[ACTIVE_KEY]
+        open_col, del_col = st.columns([5, 1], vertical_alignment="center")
+        open_col.button(
+            _chat_title(ss[CHATS_KEY][cid]),
+            key=f"{'cs_chat_active_' if active else 'cs_chat_'}{cid}",
+            on_click=_select_chat,
+            args=(cid,),
+            use_container_width=True,
+        )
+        del_col.button("🗑️", key=f"cs_del_{cid}", on_click=_delete_chat, args=(cid,), help="Delete this chat")
+    if started:
+        st.button("Clear all chats", key="cs_clear_all", on_click=_clear_all_chats, use_container_width=True)
+    st.caption(
+        "Chats are kept only for this browser session and are not saved to any database. "
+        "Refreshing the page clears them."
+    )
+
+
+def render_main_chat(empty_state: Callable[[], None] | None = None) -> None:
+    """Home-page chat for the active chat session. `empty_state` draws the welcome view."""
+    _init_chats()
+    ss = st.session_state
+    cid = ss[ACTIVE_KEY]
+    history = ss[CHATS_KEY][cid]["messages"]
 
     # chat_input is pinned to the bottom, so reading it first does not change the layout.
     typed = st.chat_input("Paste a suspicious message or link, or tell me what happened")
-    prompt = typed or st.session_state.pop(PENDING_MAIN, None)
+    prompt = typed or ss.pop(PENDING_MAIN, None)
 
+    if not history and prompt is None:
+        if empty_state:
+            empty_state()
+        return
+
+    st.caption(
+        "Not a police, legal or counselling service. Please do not share CNIC numbers, "
+        "passwords or OTPs."
+    )
     _render_history(
-        history, pending_key=PENDING_MAIN, key_prefix="main", show_options=prompt is None, show_link=True
+        history, pending_key=PENDING_MAIN, key_prefix=f"main_{cid}", show_options=prompt is None, show_link=True
     )
 
     if prompt:
@@ -546,14 +705,11 @@ def render_main_chat() -> None:
             with st.spinner("Thinking..."):
                 result = respond(clean, history)
             _render_assistant(
-                result, pending_key=PENDING_MAIN, show_options=True, uid=f"main_{len(history) + 1}"
+                result, pending_key=PENDING_MAIN, show_options=True, uid=f"main_{cid}_{len(history) + 1}"
             )
         history.append({"role": "user", "content": clean})
         history.append(result)
         del history[:-MAX_STORED_MESSAGES]
-    elif history and st.button("🗑️ Clear conversation"):
-        st.session_state[MAIN_KEY] = []
-        st.rerun()
 
 
 def render_module_chat(module_name: str) -> None:
